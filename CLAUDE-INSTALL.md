@@ -5,6 +5,8 @@
 
 > CNT 스킬 설치해줘 https://github.com/jsson-cnt/cnt-ai-skills-setup
 
+같은 주소를 붙여 "CNT 스킬 업데이트해줘", "CNT 스킬 버전 확인해줘", "CNT 스킬 지워줘"라고도 한다. 요청에 맞는 절에서 시작한다.
+
 이 안내 문서는 누구나 읽을 수 있는 공개 저장소(`cnt-ai-skills-setup`)에 있다. 실제 스킬은 비공개 저장소(`cnt-ai-skills`)에 있으므로, 처음 설치하는 PC에서 비공개 저장소 주소가 404로 보이는 것은 **정상**이다. 이 문서의 순서대로 계정·초대·로그인을 마치면 열린다.
 
 ---
@@ -138,6 +140,36 @@
 5. 설치의 5-1단계(자동 업데이트 켜기)가 빠져 있으면 채운다.
 6. 설치의 6단계(예전 복사본 정리)를 한다.
 7. "업데이트했어요. 새 대화를 열어서 쓰시면 돼요."
+
+## 버전 확인 ("CNT 스킬 버전 확인해줘")
+
+이 PC에 설치된 버전이 언제 받은 것인지, GitHub 최신과 같은지 알려 준다. **확인만 하고 아무것도 바꾸지 않는다.**
+모든 PowerShell 실행 앞에 `$env:PATH = "C:\Program Files\Git\cmd;" + $env:PATH`를 붙인다.
+
+1. **설치된 버전 읽기**: `$env:USERPROFILE\.claude\plugins\installed_plugins.json`을 읽는다 (`Get-Content -Raw | ConvertFrom-Json`).
+   - `plugins` 안에서 이름이 `@cnt-ai-skills`로 끝나는 항목마다 `gitCommitSha`(버전)와 `lastUpdated`(받은 시각, UTC → 이 PC 시간으로 바꾼다)를 꺼낸다.
+   - 파일이 없거나 `@cnt-ai-skills` 항목이 하나도 없으면: "CNT 스킬이 이 PC에 설치되어 있지 않아요. 설치할까요?" → "네"면 설치 1단계부터.
+2. **GitHub 최신 받아 오기**: `$m = "$env:USERPROFILE\.claude\plugins\marketplaces\cnt-ai-skills"`
+   `git -C $m fetch -q origin`
+   - 인증 오류 → 설치의 4-E(로그인)를 하고 다시 시도. 그래도 안 되면 "GitHub 확인이 안 돼요. 담당자(jsson-cnt)에게 알려 주세요." 하고 1번 결과(받은 시각)만 알려 준다.
+   - `$m` 폴더가 없으면 → 최신 비교는 못 한다고 한 줄로 말하고 업데이트를 권한다 (업데이트 절차가 폴더를 다시 만든다).
+3. **플러그인마다 비교** (`<sha>` = 1번의 gitCommitSha, `<이름>` = `old-navy`, `cnt-erp` 등):
+   - 먼저 `git -C $m cat-file -e <sha>`로 그 버전이 사본에 있는지 본다. 없으면(사본이 최근 기록만 가진 얕은 사본일 때) `git -C $m fetch -q --unshallow origin`을 한 번 하고 다시 본다.
+   - 비교 (README·zip 같은 안내 파일만 바뀐 것은 새 버전으로 치지 않는다):
+     `git -C $m diff --quiet <sha> origin/main -- plugins/<이름> ':(exclude,glob)**/README.md' ':(exclude,glob)**/*.zip'`
+   - 종료 코드 0 → **최신** (그 뒤 커밋이 있어도 이 플러그인의 스킬 파일은 같다).
+   - 종료 코드 1 → **새 버전 있음**. 바뀐 내용: 같은 경로 조건으로 `git -C $m log --format=%s <sha>..origin/main -- plugins/<이름> ':(exclude,glob)**/README.md' ':(exclude,glob)**/*.zip'` 의 제목을 한 줄로 쉽게 요약한다.
+   - 그 밖의 오류(`<sha>`를 끝내 못 찾음 등) → "확인이 안 돼요"로 표시하고 업데이트를 권한다.
+4. **자동 업데이트 상태**: `$env:USERPROFILE\.claude\settings.json`에 `extraKnownMarketplaces.cnt-ai-skills.autoUpdate = true` **와** `env.FORCE_AUTOUPDATE_PLUGINS = "1"`이 **둘 다** 있으면 "켜짐", 아니면 "꺼짐".
+5. **결과는 이 형식으로만, 짧게** (커밋 번호·파일 경로·명령어는 보여 주지 않는다. 플러그인 이름은 설치 표의 한국어 이름으로):
+   ```
+   올드네이비 FDS: 최신이에요 (12월 17일 오전 9:56에 받음)
+   ERP 샘플 원사발주: 새 버전이 있어요 — 질문 형식 변경
+   자동 업데이트: 켜짐
+   ```
+   - 새 버전이 하나라도 있으면 묻는다: "지금 업데이트할까요?" → "네"면 아래 "업데이트" 절차를 그대로 한다.
+   - 자동 업데이트가 꺼져 있으면 묻는다: "자동 업데이트를 켤까요?" → "네"면 설치의 5-1단계만 한다.
+   - 새 버전이 받아져 있어도 **이미 열려 있는 대화에는 적용되지 않는다.** 최신인데 예전처럼 동작한다고 하면 "새 대화를 열어서 써 주세요."라고 한다.
 
 ## 삭제 ("CNT 스킬 지워줘")
 
